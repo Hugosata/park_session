@@ -199,6 +199,8 @@ input[type=range]{width:100%;height:40px;accent-color:#ffd23f}
 .scd b{font:30px/1 Bangers,Impact,'Arial Black',sans-serif;font-style:italic;letter-spacing:.01em}.ptag{position:absolute;top:10px;left:10px}.ptag .pr,.ptag .own{background:#11151f;border-radius:6px;padding:4px 8px;font-weight:800;font-size:13px}.ptag .own{color:#7ff5d0}
 .sb{margin-top:8px;min-height:40px;border:0;border-radius:8px;background:var(--cream);color:#121a2c;font:italic 20px/1 Bangers,Impact,sans-serif;cursor:pointer}.sb.cf{background:#ffd23f}.sb.eq{background:#2a3142;color:#fff;border:2px solid #566079}
 .opt.lock{opacity:.6}.opt.lock::after{content:attr(data-price);position:absolute;top:6px;right:6px;font:800 11px system-ui,sans-serif;background:#11151f;border-radius:5px;padding:3px 6px}
+
+img.th{width:84px;height:84px;object-fit:contain;align-self:center;margin:2px 0;filter:drop-shadow(0 6px 8px rgba(0,0,0,.35))}img.th.big{width:150px;height:150px}.opt img.th{width:76px;height:76px}
 </style>
 </head>
 <body>
@@ -7031,10 +7033,10 @@ function renderShop(){const C=i=>COL[i]??'#888';const B=$('shopBody');
   const btn=(key,it,eq)=>OWN.has(key)?`<button class="sb eq" data-eq="${eq}">Équiper</button>`:`<button class="sb${shopConf===key?' cf':''}" data-buy="${key}">${shopConf===key?'Confirmer ❄ '+fmt(it.$):'Acheter'}</button>`;
   const card=(key,it,sub,icons,eq,wide)=>`<div class="scd${wide?' wide':''}" style="--rc:${RAR[it.r][1]}"><div class="ptag">${price(it,key)}</div><div class="ics">${icons}</div><small style="color:${RAR[it.r][1]}">${RAR[it.r][0]} · ${sub}</small><b>${it.n||it.b+' · '+it.m}</b>${btn(key,it,eq)}</div>`;
   const big=s=>s.replace(/width="46" height="46"/,'width="110" height="110"');
-  B.innerHTML=`<h2 class="lkh">Tenues complètes</h2><div class="sgrid">${SETS.map((st,i)=>{const j=JACKETS[st.jk],p=PANTS[st.pt];return card('set:'+i,st,'VESTE + PANTALON',big(ICON(j.top==='puffer'?'jacket':'jacket',C(j.c1),C(j.c2)))+big(ICON('pants',C(p.c1),C(p.c2??p.c1))),'set:'+i);}).join('')}</div>
-   <h2 class="lkh">Masques</h2><div class="sgrid">${GOGS.map((g2,i)=>g2.$?card('gog:'+i,g2,'MASQUE',big(ICON('gog',g2.l,g2.f)),'gog:'+i):'').join('')}</div>
-   <h2 class="lkh">Skis & planches</h2><div class="sgrid">${SKIS.map((s2,i)=>s2.$?card('s:'+i,s2,'SKIS / PLANCHE',big(ICON('ski',s2.c[0],s2.c[1]))+big(ICON('board',s2.c[0],s2.c[1])),'s:'+i):'').join('')}</div>
-   <h2 class="lkh">Bâtons</h2><div class="sgrid">${POLES.map((p,i)=>p.$?card('po:'+i,p,'BÂTONS',big(ICON('poles',p.s,p.b)),'po:'+i):'').join('')}</div>`;
+  B.innerHTML=`<h2 class="lkh">Tenues complètes</h2><div class="sgrid">${SETS.map((st,i)=>{const j=JACKETS[st.jk],p=PANTS[st.pt];return card('set:'+i,st,'VESTE + PANTALON',THI('jacket',{suit:'split',top:j.top,tc1:j.c1,tc2:j.c2,tpat:j.p},1)+THI('pants',{suit:'split',fit:p.fit,bc1:p.c1,bc2:p.c2??p.c1,bpat:p.p||'uni'},1),'set:'+i);}).join('')}</div>
+   <h2 class="lkh">Masques</h2><div class="sgrid">${GOGS.map((g2,i)=>g2.$?card('gog:'+i,g2,'MASQUE',THI('gog',{gog:i},1),'gog:'+i):'').join('')}</div>
+   <h2 class="lkh">Skis & planches</h2><div class="sgrid">${SKIS.map((s2,i)=>s2.$?card('s:'+i,s2,'SKIS / PLANCHE',THI('ski',{s:i,gear:'ski'},1)+THI('board',{s:i,gear:'snow'},1),'s:'+i):'').join('')}</div>
+   <h2 class="lkh">Bâtons</h2><div class="sgrid">${POLES.map((p,i)=>p.$?card('po:'+i,p,'BÂTONS',THI('poles',{po:i,gear:'ski'},1),'po:'+i):'').join('')}</div>`;
   for(const e of B.querySelectorAll('[data-buy]'))e.addEventListener('click',()=>{const key=e.dataset.buy,[cat,i]=key.split(':'),it=cat==='set'?SETS[+i]:CATS[cat][+i];
     if(shopConf!==key){shopConf=key;return renderShop();}shopConf=null;if(COINS<it.$){toast(`Pas assez de flocons : il en manque ${fmt(it.$-COINS)}. Ride pour en gagner !`);return renderShop();}
     COINS-=it.$;OWN.add(key);if(cat==='set'){OWN.add('jk:'+it.jk);OWN.add('pt:'+it.pt);}saveShop();toast(`« ${it.n||it.b+' · '+it.m} » est à toi !`);renderShop();});
@@ -7105,7 +7107,7 @@ function makeRider(id){const ch=FIX[id];
   scene.add(root);const R={id,root,pivot,body,torso,head,arms,legs,skis,board,braid,mt,jk,jkC,hem,belt,pk,hel,gog,bean,hoodUp,hoodB,fr,zip,kang,seatM,hairCap,collar,pockets,fl:1,fa:1};applyLook(R);return R;}
 function setPart(m,c1,c2,pat,part,side){let solid=null;if(pat==='uni')solid=c1;else if(pat==='split'&&part!=='torso')solid=side<0?c1:c2;else if(pat==='bloc'&&part!=='torso')solid=part==='arm'?c1:part==='thigh'?c2:part==='shin'?c2:c1;
   if(solid){m.map=null;m.color.set(solid);m.sheenColor.set(solid).lerp(new THREE.Color('#ffffff'),.4);}else{m.map=patTex(c1,c2,pat);m.color.set('#ffffff');m.sheenColor.set(c1).lerp(new THREE.Color('#ffffff'),.4);}m.needsUpdate=true;}
-function applyLook(R){const L=LOOK[R.id],mt=R.mt,combi=L.suit==='combi';const t1=COL[L.tc1],t2=COL[L.tc2],tp=L.tpat;const b1=combi?t1:COL[L.bc1],b2=combi?t2:COL[L.bc2],bp=combi?tp:L.bpat;
+function applyLook(R,Lo){const L=Lo||LOOK[R.id],mt=R.mt,combi=L.suit==='combi';const t1=COL[L.tc1],t2=COL[L.tc2],tp=L.tpat;const b1=combi?t1:COL[L.bc1],b2=combi?t2:COL[L.bc2],bp=combi?tp:L.bpat;
   setPart(mt.torso,t1,t2,tp,'torso');setPart(mt.armL,t1,t2,tp,'arm',-1);setPart(mt.armR,t1,t2,tp,'arm',1);
   const legPat=combi&&tp==='split'?'split':bp;setPart(mt.thL,b1,b2,legPat,'thigh',1);setPart(mt.thR,b1,b2,legPat,'thigh',-1);setPart(mt.shL,b1,b2,legPat,'shin',1);setPart(mt.shR,b1,b2,legPat,'shin',-1);setPart(mt.seat,b1,b2,bp==='uni'||bp==='split'||bp==='bloc'?'uni':bp,'seat');
   const dk=new THREE.Color(t2==='#ffffff'||t2==='#f4f1e8'?t1:t2);mt.hood.map=null;mt.hood.color.copy(dk);mt.hood.sheenColor.copy(dk);mt.fold.map=null;mt.fold.color.set(b1).multiplyScalar(.78);mt.fold.sheenColor.set(b1);
@@ -7481,7 +7483,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;padPoll(dt);
   else{g.time+=dt;lobbyScene(dt);if(g.mode==='lobby'&&take('enter'))openParks();else if(g.mode==='parks'&&take('enter'))play();else if(take('pause'))closeSheets();}
   updP(dt);updLiftAnim(dt);if(g.mode==='play'||g.mode==='pause')placeRider(dt);if(g.mode==='play')trackUpd();updCam(dt);
   sun.position.copy(camLook).addScaledVector(sunDir,80);sun.target.position.copy(camLook);
-  renderer.render(scene,camera);if(g.mode==='play'||g.mode==='pause')hud(dt);for(const k in PR)PR[k]=false;requestAnimationFrame(frame);}
+  renderer.render(scene,camera);thPump();if(g.mode==='play'||g.mode==='pause')hud(dt);for(const k in PR)PR[k]=false;requestAnimationFrame(frame);}
 function pause(on){g.mode=on?'pause':'play';$('pause').style.display=on?'flex':'none';acc=0;if(on&&GP.idx!=null)setTimeout(()=>$('pRes').focus(),0);else if(!on&&document.activeElement)document.activeElement.blur();}
 function riderName(){return(RID==='leo'?'Léo':'Maëlle')+(RIDERS[RID].gear==='snow'?' · snow':' · ski');}
 function setRider(id){RID=id;rider=RIDERS[id];store.set('ps4_rider',id);lobbyInfo();renderLocker();}
@@ -7495,6 +7497,30 @@ function renderParks(){$('pkBtns').innerHTML=Object.entries(PARKS).map(([k,p])=>
 function play(){audio();closeSheets();if(pkPick!==PK)buildPark(pkPick);for(const[id,R]of Object.entries(RIDERS))R.root.visible=id===RID;$('lobby').style.display='none';document.body.classList.add('playing');g.mode='play';sizeMap();toTop();
   toast(PARK.pipe?'Superpipe : tourne vers un mur avec le pouce, monte, et lance tes figures en haut':PARK.cross?'Boardercross : suis les drapeaux jusqu\'à l\'arrivée':PARK.trees?'Freeride : attention aux sapins !':'Pouce gauche : tourner, ↑ avancer, ↓ freiner · bouton POP pour sauter');}
 function toLobby(){if(g.run)endRun();$('pause').style.display='none';$('recap').style.display='none';document.body.classList.remove('playing');g.lift=null;g.crash=null;g.air=null;hideLoose();myPerche.visible=false;g.mode='lobby';$('lobby').style.display='flex';lobbyInfo();renderChal();}
+
+// ================= vignettes 3D (Locker + Boutique) : vraies pièces rendues en 3D =================
+const TH={q:[],cache:{},on:{}};let TRD=null,TS=null,TC=null,TR=null;
+function thInit(){if(TRD)return true;try{TRD=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});}catch(e){return false;}
+  TRD.setPixelRatio(1);TRD.setSize(256,256,false);TRD.outputColorSpace=THREE.SRGBColorSpace;TRD.toneMapping=THREE.ACESFilmicToneMapping;TRD.toneMappingExposure=1.05;
+  TS=new THREE.Scene();TS.add(new THREE.HemisphereLight(0xffffff,0x6d7a94,2.3));const k=new THREE.DirectionalLight(0xffffff,2.6);k.position.set(-2,4,-5);TS.add(k);const r2=new THREE.DirectionalLight(0xa9c8ff,1.4);r2.position.set(4,2,4);TS.add(r2);
+  if(ENVG)TS.environment=scene.environment;TC=new THREE.PerspectiveCamera(28,1,.01,50);TR=makeRider('leo');TS.add(TR.root);TR.root.position.set(0,0,0);TR.root.rotation.set(0,0,0);mkPoles(TR);return true;}
+const under=(o,a)=>{for(let p=o;p;p=p.parent)if(p===a)return true;return false;};
+function thSel(kind){const R=TR,m=R.mt;return{
+  jacket:o=>under(o,R.torso)&&!under(o,R.head)&&o.material!==m.gl,
+  pants:o=>under(o,R.body)&&!under(o,R.torso)&&!R.skis.some(s=>under(o,s))&&o.material!==m.bt&&o.material!==m.bind,
+  gloves:o=>o.material===m.gl,boots:o=>o.material===m.bt&&!R.skis.some(s=>under(o,s)),helmet:o=>under(o,R.hel),beanie:o=>under(o,R.bean),hood:o=>o===R.hoodUp,gog:o=>under(o,R.gog),
+  ski:o=>under(o,R.skis[0]),board:o=>under(o,R.board),bind:o=>o.material===m.bind,poles:o=>under(o,R.poles[0])}[kind]||(()=>false);}
+function THI(kind,over,big){const Lo={...LOOK[RID],...over};const key=kind+'|'+JSON.stringify(Lo);if(!TH.cache[key]&&!TH.on[key]){TH.on[key]=1;TH.q.push({kind,Lo,key});}
+  return`<img class="th${big?' big':''}" data-th="${key.replace(/"/g,'&quot;')}" src="${TH.cache[key]||'data:image/gif;base64,R0lGODlhAQABAAAAACw='}" alt="">`;}
+function thRender(j){if(!thInit())return;const R=TR;applyLook(R,j.Lo);R.root.visible=true;pose(R,{c:0,mode:'stand'},0);R.root.updateMatrixWorld(true);
+  const sel=thSel(j.kind),saved=[],box=new THREE.Box3();R.root.traverse(o=>{if(!o.isMesh)return;saved.push([o,o.visible]);let vis=o.visible;for(let p=o.parent;p&&vis;p=p.parent)if(!p.visible)vis=false;o.visible=vis&&sel(o);});
+  for(const[o]of saved)if(o.visible)box.expandByObject(o);if(box.isEmpty()){for(const[o,v]of saved)o.visible=v;TH.cache[j.key]='data:image/gif;base64,R0lGODlhAQABAAAAACw=';return;}
+  const c=box.getCenter(V()),sz=box.getSize(V()),rad2=sz.length()/2,flat=j.kind==='ski'||j.kind==='board';
+  const dir=flat?V(.05,1,.12).normalize():(j.kind==='pants'||j.kind==='boots'?V(-.3,.12,-1):V(-.38,.18,-1)).normalize();TC.up.set(flat?.8:0,flat?0:1,flat?-.6:0).normalize();
+  TC.position.copy(c).addScaledVector(dir,rad2/Math.sin(rad(TC.fov/2))*.92);TC.lookAt(c);TRD.render(TS,TC);
+  TH.cache[j.key]=TRD.domElement.toDataURL('image/png');for(const[o,v]of saved)o.visible=v;
+  for(const e of document.querySelectorAll('img.th'))if(e.dataset.th===j.key)e.src=TH.cache[j.key];}
+function thPump(){if(!TH.q.length||g.mode==='play')return;const t0=performance.now();while(TH.q.length&&performance.now()-t0<14)thRender(TH.q.shift());}
 function renderLocker(){const L=LOOK[RID],combi=L.suit==='combi',snow=L.gear==='snow';const C=i=>COL[i]??'#888';
   const sw=(key,lab)=>`<h4>${lab}</h4><div class="sws">${COL.map((c,i)=>`<button aria-label="${lab} ${i+1}" class="${L[key]===i?'on':''}" style="background:${c}" data-k="${key}" data-v="${i}"></button>`).join('')}</div>`;
   const seg=(key,lab,opts)=>`<h4>${lab}</h4><div class="seg${opts.length===3?' s3':''}">${opts.map(([v,n])=>`<button class="${L[key]===v?'on':''}" data-k="${key}" data-v="${v}" data-s="1">${n}</button>`).join('')}</div>`;
@@ -7512,23 +7538,23 @@ function renderLocker(){const L=LOOK[RID],combi=L.suit==='combi',snow=L.gear==='
      <p class="note">Choisis un emplacement, puis le grab à mettre dessus. Manette : X, B, Y, stick droit ↓ ↑ et clic du stick gauche. Jusqu'à 3 grabs différents comptent par saut (mute + japan en ski = truck driver).</p>
      <div class="gtiles">${Object.entries(D).map(([id,d])=>{const si=set.indexOf(id);return`<button class="gt${set[LKT.slot]===id?' on':''}" data-grab="${id}"><b>${d.n}</b>${si>=0?`<small>✓ ${keyLabel(BIND[SLOTS[si]][0])}</small>`:''}</button>`;}).join('')}</div>`;}
   else if(LKT.open){const o=LKT.open,back=`<button class="back2" data-open="">← Outfit</button>`;let body='';
-    if(o==='hel')body=opt('data-set="hel" data-v="-1"',ICON('none'),'Sans casque',L.hel<0)+HELC.map(i=>opt(`data-set="hel" data-v="${i}"`,ICON('helmet',C(i),'#111'),'Casque',L.hel===i)).join('');
-    else if(o==='cap')body=opt('data-set="cap" data-v="none" data-s="1"',ICON(L.hel<0?'hair':'none',RID==='maelle'?'#5a3a22':'#3b2a1e'),L.hel<0?'Cheveux':'Rien',L.cap==='none')+opt('data-set="cap" data-v="hood" data-s="1"',ICON('hood',C(L.tc2)),'Capuche',L.cap==='hood')+[8,16,3,9,19,17,10,14,20,13].map(i=>opt(`data-set="cap" data-v="beanie" data-s="1" data-bn="${i}"`,ICON('beanie',C(i),new THREE.Color(C(i)).multiplyScalar(.7).getStyle()),'Bonnet',L.cap==='beanie'&&L.bn===i)).join('');
-    else if(o==='gog')body=GOGS.map((g2,i)=>opt(`data-set="gog" data-v="${i}"`,ICON('gog',g2.l,g2.f),g2.n,L.gog===i)).join('');
-    else if(o==='jk')body=JACKETS.map((j,i)=>opt(`data-set="jk" data-v="${i}"`,ICON(j.suit==='combi'?'combi':'jacket',C(j.c1),C(j.c2)),j.n,L.jk===i)).join('')+`</div><h3 class="perso">Personnaliser</h3>${seg('suit','TENUE',[['split','Veste + pantalon'],['combi','Combi']])}${combi?'':seg('top','COUPE DU HAUT',[['parka','Parka'],['puffer','Doudoune'],['anorak','Anorak'],['tall','Tall tee']])}${sw('tc1','COULEUR PRINCIPALE')}${sw('tc2','COULEUR 2 / BANDE')}${pats('tpat','MOTIF',C(L.tc1),C(L.tc2))}<div>`;
-    else if(o==='gl')body=[8,9,22,16,17,3,19,14,10,4].map(i=>opt(`data-set="gl" data-v="${i}"`,ICON('glove',C(i),'#15171b'),'Moufles',L.gl===i)).join('');
-    else if(o==='pt')body=PANTS.map((p,i)=>opt(`data-set="pt" data-v="${i}"`,ICON('pants',C(p.c1),'#15171b'),p.n,L.pt===i)).join('')+`</div><h3 class="perso">Personnaliser</h3>${seg('fit','COUPE',[['reg','Ajustée'],['baggy','Baggy'],['xxl','XXL']])}${sw('bc1','COULEUR')}${sw('bc2','COULEUR 2')}${pats('bpat','MOTIF',C(L.bc1),C(L.bc2))}<div>`;
-    else if(o==='bo')body=[16,8,9,22,3,14,19].map(i=>opt(`data-set="bo" data-v="${i}"`,ICON('boot',C(i),'#15171b'),snow?'Boots snow':'Chaussures park',L.bo===i)).join('');
-    else if(o==='sk')body=SKIS.map((s2,i)=>opt(`data-set="s" data-v="${i}"`,ICON(snow?'board':'ski',s2.c[0],s2.c[1]),s2.b+' · '+s2.m,L.s===i)).join('');
-    else if(o==='bi')body=[9,8,16,3,14,19,22].map(i=>opt(`data-set="bi" data-v="${i}"`,ICON('bind',C(i),'#15171b'),'Fixations',L.bi===i)).join('');
-    else if(o==='po')body=POLES.map((p,i)=>opt(`data-set="po" data-v="${i}"`,p.none?ICON('none'):ICON('poles',p.s,p.b),p.n,L.po===i)).join('');
+    if(o==='hel')body=opt('data-set="hel" data-v="-1"',ICON('none'),'Sans casque',L.hel<0)+HELC.map(i=>opt(`data-set="hel" data-v="${i}"`,THI('helmet',{hel:i}),'Casque',L.hel===i)).join('');
+    else if(o==='cap')body=opt('data-set="cap" data-v="none" data-s="1"',ICON(L.hel<0?'hair':'none',RID==='maelle'?'#5a3a22':'#3b2a1e'),L.hel<0?'Cheveux':'Rien',L.cap==='none')+opt('data-set="cap" data-v="hood" data-s="1"',THI('hood',{cap:'hood'}),'Capuche',L.cap==='hood')+[8,16,3,9,19,17,10,14,20,13].map(i=>opt(`data-set="cap" data-v="beanie" data-s="1" data-bn="${i}"`,THI('beanie',{cap:'beanie',bn:i,hel:-1}),'Bonnet',L.cap==='beanie'&&L.bn===i)).join('');
+    else if(o==='gog')body=GOGS.map((g2,i)=>opt(`data-set="gog" data-v="${i}"`,THI('gog',{gog:i}),g2.n,L.gog===i)).join('');
+    else if(o==='jk')body=JACKETS.map((j,i)=>opt(`data-set="jk" data-v="${i}"`,THI('jacket',{suit:j.suit||'split',top:j.top||'parka',tc1:j.c1,tc2:j.c2,tpat:j.p}),j.n,L.jk===i)).join('')+`</div><h3 class="perso">Personnaliser</h3>${seg('suit','TENUE',[['split','Veste + pantalon'],['combi','Combi']])}${combi?'':seg('top','COUPE DU HAUT',[['parka','Parka'],['puffer','Doudoune'],['anorak','Anorak'],['tall','Tall tee']])}${sw('tc1','COULEUR PRINCIPALE')}${sw('tc2','COULEUR 2 / BANDE')}${pats('tpat','MOTIF',C(L.tc1),C(L.tc2))}<div>`;
+    else if(o==='gl')body=[8,9,22,16,17,3,19,14,10,4].map(i=>opt(`data-set="gl" data-v="${i}"`,THI('gloves',{gl:i}),'Moufles',L.gl===i)).join('');
+    else if(o==='pt')body=PANTS.map((p,i)=>opt(`data-set="pt" data-v="${i}"`,THI('pants',{suit:'split',fit:p.fit,bc1:p.c1,bc2:p.c2??p.c1,bpat:p.p||'uni'}),p.n,L.pt===i)).join('')+`</div><h3 class="perso">Personnaliser</h3>${seg('fit','COUPE',[['reg','Ajustée'],['baggy','Baggy'],['xxl','XXL']])}${sw('bc1','COULEUR')}${sw('bc2','COULEUR 2')}${pats('bpat','MOTIF',C(L.bc1),C(L.bc2))}<div>`;
+    else if(o==='bo')body=[16,8,9,22,3,14,19].map(i=>opt(`data-set="bo" data-v="${i}"`,THI('boots',{bo:i}),snow?'Boots snow':'Chaussures park',L.bo===i)).join('');
+    else if(o==='sk')body=SKIS.map((s2,i)=>opt(`data-set="s" data-v="${i}"`,THI(snow?'board':'ski',{s:i,gear:snow?'snow':'ski'}),s2.b+' · '+s2.m,L.s===i)).join('');
+    else if(o==='bi')body=[9,8,16,3,14,19,22].map(i=>opt(`data-set="bi" data-v="${i}"`,THI('bind',{bi:i,gear:'ski'}),'Fixations',L.bi===i)).join('');
+    else if(o==='po')body=POLES.map((p,i)=>opt(`data-set="po" data-v="${i}"`,p.none?ICON('none'):THI('poles',{po:i,gear:'ski'}),p.n,L.po===i)).join('');
     const T={hel:'Casque',cap:'Tête',gog:'Masque',jk:'Veste',gl:'Gants',pt:'Pantalon',bo:'Chaussures',sk:snow?'Planche':'Skis',bi:'Fixations',po:'Bâtons'}[o];
     h=`${back}<h2 class="lkh">${T}</h2><div class="opts">${body}</div>`;}
   else{h=`<h2 class="lkh">Rider</h2><div class="seg"><button class="${RID==='leo'?'on':''}" data-rider="leo">Homme</button><button class="${RID==='maelle'?'on':''}" data-rider="maelle">Femme</button></div>
-     <div class="cards">${card('hel','CASQUE',L.hel<0?ICON('none'):ICON('helmet',C(L.hel),'#111'),helName)}${card('cap','TÊTE',L.cap==='beanie'?ICON('beanie',C(L.bn),'#333'):L.cap==='hood'?ICON('hood',C(L.tc2)):ICON(L.hel<0?'hair':'none','#3b2a1e'),capName)}${card('gog','MASQUE',ICON('gog',go.l,go.f),go.n)}
-      ${card('jk',combi?'COMBI':'VESTE',ICON(combi?'combi':'jacket',C(L.tc1),C(L.tc2)),jk?jk.n:'Perso')}${card('gl','GANTS',ICON('glove',C(L.gl),'#15171b'),'Moufles')}${combi?'':card('pt','PANTALON',ICON('pants',C(L.bc1),'#15171b'),pt?pt.n:'Perso')}</div>
+     <div class="cards">${card('hel','CASQUE',L.hel<0?ICON('none'):THI('helmet',{}),helName)}${card('cap','TÊTE',L.cap==='beanie'?THI('beanie',{hel:-1}):L.cap==='hood'?THI('hood',{}):ICON(L.hel<0?'hair':'none','#3b2a1e'),capName)}${card('gog','MASQUE',THI('gog',{}),go.n)}
+      ${card('jk',combi?'COMBI':'VESTE',THI('jacket',{}),jk?jk.n:'Perso')}${card('gl','GANTS',THI('gloves',{}),'Moufles')}${combi?'':card('pt','PANTALON',THI('pants',{}),pt?pt.n:'Perso')}</div>
      <h2 class="lkh">Matos</h2><div class="seg"><button class="${!snow?'on':''}" data-k="gear" data-v="ski" data-s="1">Skis</button><button class="${snow?'on':''}" data-k="gear" data-v="snow" data-s="1">Snowboard</button></div>
-     <div class="cards c4">${card('bo','CHAUSSURES',ICON('boot',C(L.bo),'#15171b'),snow?'Boots':'Park boot')}${card('sk',snow?'PLANCHE':'SKIS',ICON(snow?'board':'ski',sk.c[0],sk.c[1]),sk.b)}${card('bi','FIXATIONS',ICON('bind',C(L.bi),'#15171b'),'Park')}${snow?'':card('po','BÂTONS',po.none?ICON('none'):ICON('poles',po.s,po.b),po.n)}</div>
+     <div class="cards c4">${card('bo','CHAUSSURES',THI('boots',{}),snow?'Boots':'Park boot')}${card('sk',snow?'PLANCHE':'SKIS',THI(snow?'board':'ski',{}),sk.b)}${card('bi','FIXATIONS',THI('bind',{gear:'ski'}),'Park')}${snow?'':card('po','BÂTONS',po.none?ICON('none'):THI('poles',{gear:'ski'}),po.n)}</div>
      ${RIDERS[RID].model?`<h4>RIDER 3D SCANNÉ</h4><div class="seg"><button class="${L.style!=='real'?'on':''}" data-k="style" data-v="custom" data-s="1">Personnalisable</button><button class="${L.style==='real'?'on':''}" data-k="style" data-v="real" data-s="1">Modèle réaliste</button></div>`:''}`;}
   $('lkBody').innerHTML=tabs+h;const B=$('lkBody');
   const done=()=>{store.set('ps8_look',LOOK);applyLook(RIDERS[RID]);renderLocker();lobbyInfo();};
