@@ -7121,7 +7121,7 @@ function applyLook(R,Lo){const L=Lo||LOOK[R.id],mt=R.mt,combi=L.suit==='combi';c
   const GG=GOGS[L.gog]||GOGS[0],mc=GG.f;mt.fr.color.set(GG.f);mt.st.map=strapTex(mc);mt.st.color.set('#ffffff');mt.st.needsUpdate=true;mt.ga.color.set(mc);mt.ga.sheenColor.set(mc);const gc=COL[L.gl]??'#1b1d21';mt.gl.color.set(gc);mt.gl.sheenColor.set(gc);
   const lc=GG.l;mt.lens.color.set(lc);mt.lens.emissive.set(lc);mt.bt.color.set(COL[L.bo]??'#8b9199');mt.bind.color.set(COL[L.bi]??'#f4f4f4');if(R.poles){const PO=POLES[L.po]||POLES[0];R.poleOff=!!PO.none;if(!PO.none)R.poles.forEach(p=>{p.children[0].material.color.set(PO.s);p.children[1].material.color.set(PO.g);p.children[2].material.color.set(PO.b);});}if(!(L.s>=0&&L.s<SKIS.length))L.s=0;const gs=SKIS[L.s];mt.gear.color.set(gs.c[0]);if(mt.top.map)mt.top.map.dispose();mt.top.map=gearTex(gs,L.gear==='snow');mt.top.needsUpdate=true;
   R.gear=L.gear;R.skis.forEach(s=>s.visible=L.gear==='ski');R.board.visible=L.gear==='snow';
-  R.real=!!R.model&&L.style!=='custom';if(R.model){R.model.visible=R.real;for(const m of R.proc)m.layers.set(R.real?1:0);}}
+  R.real=!!R.model;if(R.SK){for(const p of R.SK.pockets)p.visible=false;skinRebuild(R,L,wd*(top==='puffer'?1.04:1),top==='tall'?1.16:len,top==='puffer',R.fl,R.fa);}if(R.model){R.model.visible=R.real;for(const m of R.proc)m.layers.set(R.real?1:0);}}
 const _p=V(),_e=V(),_k=V(),_hi=V(),_an=V(),_d=V(),_qx=new THREE.Quaternion().setFromAxisAngle(V(1,0,0),Math.PI/2);
 const GTS={ski:{mute:[1,[.1,0,-.32]],japan:[1,[-.1,0,-.32]],tail:[0,[-.1,0,.5]],safety:[0,[-.2,0,.02]],nose:[1,[.13,.12,-.72]]},snow:{mute:[0,[0,0,-.16]],japan:[1,[.05,0,.15]],tail:[0,[-.66,0,0]],safety:[1,[-.12,0,.16]],nose:[0,[.64,0,0]]}};
 function pose(R,P,time){
@@ -7158,7 +7158,7 @@ const _q1=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_q3=new THREE.Quater
 const _r1=V(),_r2=V(),_r3=V(),_r4=V(),_r5=V(),_r6=V(),_rK=V(),_rE=V(),_rS=V(),_rT=V(),_rH=V(),_rA=V(),_rB=V();
 const BCHILD={Hips:'Spine02',Spine02:'Spine01',Spine01:'Spine',Spine:'neck',neck:'Head',Head:'head_end',LeftShoulder:'LeftArm',LeftArm:'LeftForeArm',LeftForeArm:'LeftHand',RightShoulder:'RightArm',RightArm:'RightForeArm',RightForeArm:'RightHand',LeftUpLeg:'LeftLeg',LeftLeg:'LeftFoot',LeftFoot:'LeftToeBase',RightUpLeg:'RightLeg',RightLeg:'RightFoot',RightFoot:'RightToeBase'};
 function rigModel(root){root.updateMatrixWorld(true);const M={root,b:{},rest:{},rootQ:new THREE.Quaternion()};
-  root.traverse(o=>{if(o.isBone)M.b[o.name]=o;if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){m.envMapIntensity=.85;m.side=THREE.FrontSide;}}});
+  root.traverse(o=>{if(o.isBone)M.b[o.name]=o;if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if(!root.userData.keep){m.envMapIntensity=.85;m.side=THREE.FrontSide;}}}});
   for(const n in M.b){const b=M.b[n],p=b.getWorldPosition(V()),r={p,q:b.getWorldQuaternion(new THREE.Quaternion()),lq:b.quaternion.clone(),dir:V(0,1,0),len:.1};const c=BCHILD[n]&&M.b[BCHILD[n]];if(c){const cp=c.getWorldPosition(V());r.len=cp.distanceTo(p);r.dir=cp.sub(p).normalize();}M.rest[n]=r;}
   return M;}
 function setBoneWQ(b,wq){b.parent.getWorldQuaternion(_q3);b.quaternion.copy(_q3.invert().multiply(wq));b.updateMatrixWorld(true);}
@@ -7169,7 +7169,7 @@ function twoBone(M,up,lo,T,Hn){const A=M.b[up].getWorldPosition(_r4),l1=M.rest[u
   _rK.copy(A).addScaledVector(_r5,a).addScaledVector(_r6,h);_rE.copy(A).addScaledVector(_r5,dd);aimBone(M,up,_rK);aimBone(M,lo,_rE);}
 function localRest(M,n){const b=M.b[n];if(!b)return;b.quaternion.copy(M.rest[n].lq);b.updateMatrixWorld(true);}
 function retarget(R,P){const M=R.M;R.root.updateMatrixWorld(true);M.root.getWorldQuaternion(M.rootQ);
-  R.body.getWorldQuaternion(_qb);_qbi.copy(_qb).invert();R.torso.getWorldQuaternion(_qt);R.head.getWorldQuaternion(_qh);_qdT.copy(_qt).multiply(_qbi);_qdH.copy(_qh).multiply(_qbi);
+  R.body.getWorldQuaternion(_qb);_qbi.copy(_qb).invert();R.torso.getWorldQuaternion(_qt);if(R.headRig){_qh.copy(_qt).multiply(_q3.setFromEuler(R.head.rotation));R.head.rotation.set(0,0,0);}else R.head.getWorldQuaternion(_qh);_qdT.copy(_qt).multiply(_qbi);_qdH.copy(_qh).multiply(_qbi);
   setBoneWQ(M.b.Hips,restWQ(M,'Hips',_q1));
   for(const[n,f]of[['Spine02',.3],['Spine01',.65],['Spine',1]]){_q2.identity().slerp(_qdT,f);restWQ(M,n,_q1);setBoneWQ(M.b[n],_q2.multiply(_q1));}
   _q2.copy(_qdT).slerp(_qdH,.45);restWQ(M,'neck',_q1);setBoneWQ(M.b.neck,_q2.multiply(_q1));restWQ(M,'Head',_q1);_q2.copy(_qdH);setBoneWQ(M.b.Head,_q2.multiply(_q1));
@@ -7183,10 +7183,55 @@ function retarget(R,P){const M=R.M;R.root.updateMatrixWorld(true);M.root.getWorl
 
 function attachModel(R,gl){const root=gl.scene;root.position.set(0,0,0);root.rotation.set(0,0,0);root.scale.set(1,1,1);const M=rigModel(root);
   R.proc=[];R.pivot.traverse(o=>{if(!o.isMesh)return;let p=o;while(p&&p!==R.pivot){if(R.skis.includes(p)||p===R.board)return;p=p.parent;}R.proc.push(o);});
-  const w=new THREE.Group();w.rotation.y=Math.PI;w.add(root);w.updateMatrixWorld(true);const hp=M.b.Hips.getWorldPosition(V());w.position.copy(hp).negate();R.body.add(w);
+  const w=new THREE.Group();w.rotation.y=gl.noFlip?0:Math.PI;w.add(root);w.updateMatrixWorld(true);const hp=M.b.Hips.getWorldPosition(V());w.position.copy(hp).negate();R.body.add(w);
   R.M=M;R.model=w;R.kL=(M.rest.LeftUpLeg.len+M.rest.LeftLeg.len)/.94;R.kA=(M.rest.LeftArm.len+M.rest.LeftForeArm.len)/.62;
-  R.ikA=[0,1].map(()=>({sh:V(),el:V(),hand:V()}));R.ikL=[0,1].map(()=>({hi:V(),k:V(),an:V()}));applyLook(R);if(g.mode==='locker')renderLocker();}
-{const ld=new GLTFLoader();for(const id of['leo','maelle'])ld.load(new URL('models/'+id+'.glb',location.href).href,gl=>{try{attachModel(RIDERS[id],gl);}catch(e){console.warn('rider 3D',id,e);}},undefined,e=>console.warn('modèle 3D indisponible',id,e));}
+  R.ikA=[0,1].map(()=>({sh:V(),el:V(),hand:V()}));R.ikL=[0,1].map(()=>({hi:V(),k:V(),an:V()}));applyLook(R);try{if(g.mode==='locker')renderLocker();}catch(e){}}
+
+// ================= riders façon Cork7 : corps lisse, squelette et vêtements « skinnés » =================
+const SKW={Hips:[0,.95,0],Spine02:[0,1.04,0],Spine01:[0,1.17,0],Spine:[0,1.31,0],neck:[0,1.47,0],Head:[0,1.56,0],head_end:[0,1.74,0]};
+{const A=V(-.42,-1,.02).normalize();for(const[s,sx]of[['Left',1],['Right',-1]]){const f=(x,y,z)=>[x*sx,y,z];const sh=V(-.17*sx,1.42,0),el=sh.clone().addScaledVector(V(A.x*sx,A.y,A.z),.28),ha=el.clone().addScaledVector(V(A.x*sx,A.y,A.z),.26);
+  SKW[s+'Shoulder']=f(-.05,1.42,0);SKW[s+'Arm']=sh.toArray();SKW[s+'ForeArm']=el.toArray();SKW[s+'Hand']=ha.toArray();SKW[s+'UpLeg']=f(-.095,.89,0);SKW[s+'Leg']=f(-.1,.47,-.012);SKW[s+'Foot']=f(-.1,.085,0);SKW[s+'ToeBase']=f(-.1,.03,-.13);}}
+const SKP={Spine02:'Hips',Spine01:'Spine02',Spine:'Spine01',neck:'Spine',Head:'neck',head_end:'Head',LeftShoulder:'Spine',LeftArm:'LeftShoulder',LeftForeArm:'LeftArm',LeftHand:'LeftForeArm',RightShoulder:'Spine',RightArm:'RightShoulder',RightForeArm:'RightArm',RightHand:'RightForeArm',LeftUpLeg:'Hips',LeftLeg:'LeftUpLeg',LeftFoot:'LeftLeg',LeftToeBase:'LeftFoot',RightUpLeg:'Hips',RightLeg:'RightUpLeg',RightFoot:'RightLeg',RightToeBase:'RightFoot'};
+const BN=Object.keys(SKW);
+function tabl(T,x){if(x<=T[0][0])return T[0].slice(1);for(let i=1;i<T.length;i++)if(x<=T[i][0]){const a=T[i-1],b=T[i],u=sm((x-a[0])/(b[0]-a[0]));return a.slice(1).map((v,k)=>v+(b[k+1]-v)*u);}return T[T.length-1].slice(1);}
+function skinTube(pts,rad,seg,nA,wfn,uvV){const pos=[],uv=[],si=[],sw=[],idx=[],L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+pts[i].distanceTo(pts[i-1]));const tot=L[L.length-1];
+  const at=t=>{const d=t*tot;let k=1;while(k<pts.length-1&&L[k]<d)k++;const u=clamp((d-L[k-1])/(L[k]-L[k-1]||1),0,1);const dir=pts[k].clone().sub(pts[k-1]).normalize();
+    if(k<pts.length-1&&u>.8){dir.lerp(pts[k+1].clone().sub(pts[k]).normalize(),(u-.8)/.4).normalize();}if(k>1&&u<.2){dir.lerp(pts[k-1].clone().sub(pts[k-2]).normalize(),(.2-u)/.4).normalize();}return{p:pts[k-1].clone().lerp(pts[k],u),dir};};
+  for(let i=0;i<=nA;i++){const t=i/nA,{p,dir}=at(t),ref=Math.abs(dir.z)<.9?V(0,0,1):V(1,0,0),U=V().crossVectors(dir,ref).normalize(),W=V().crossVectors(U,dir).normalize(),[rx,rz]=rad(t,p),ws=wfn(t,p);
+    for(let j=0;j<=seg;j++){const a=j/seg*Math.PI*2,v=p.clone().addScaledVector(U,Math.cos(a)*rx).addScaledVector(W,Math.sin(a)*rz);pos.push(v.x,v.y,v.z);uv.push(j/seg,uvV?uvV(t,p):t);
+      const s4=[0,0,0,0],w4=[0,0,0,0];let tw=0;ws.slice(0,4).forEach(([b,w],k)=>{s4[k]=BN.indexOf(b);w4[k]=w;tw+=w;});for(let k=0;k<4;k++)w4[k]/=tw||1;si.push(...s4);sw.push(...w4);}}
+  for(let i=0;i<nA;i++)for(let j=0;j<seg;j++){const a=i*(seg+1)+j,b=a+seg+1;idx.push(a,b,a+1,b,b+1,a+1);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(si,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));g.setIndex(idx);g.computeVertexNormals();
+  {const n=g.attributes.normal,P0=at(.5).p,k=Math.floor(nA/2)*(seg+1);const vx=pos[k*3]-P0.x,vy=pos[k*3+1]-P0.y,vz=pos[k*3+2]-P0.z;if(vx*n.getX(k)+vy*n.getY(k)+vz*n.getZ(k)<0){for(let i=0;i<idx.length;i+=3){const q=idx[i+1];idx[i+1]=idx[i+2];idx[i+2]=q;}g.setIndex(idx);g.computeVertexNormals();}}
+  return g;}
+const blendY=(chain,y)=>{if(y<=chain[0][1])return[[chain[0][0],1]];for(let i=1;i<chain.length;i++)if(y<=chain[i][1]){const u=(y-chain[i-1][1])/(chain[i][1]-chain[i-1][1]);return[[chain[i-1][0],1-u],[chain[i][0],u]];}return[[chain[chain.length-1][0],1]];};
+const TCH=[['Hips',.96],['Spine02',1.06],['Spine01',1.19],['Spine',1.33]];
+function jacketGeo(wd,len,puf){const hem=1.46-.62*len,k=puf?1.1:1;const T=[[hem,.208,.16],[.95,.216,.168],[1.08,.222,.172],[1.22,.234,.18],[1.32,.236,.182],[1.39,.226,.178],[1.44,.19,.16],[1.475,.13,.12],[1.5,.112,.108],[1.56,.118,.114],[1.63,.13,.125]];
+  return skinTube([V(0,hem,0),V(0,1.63,0)],(t,p)=>{const[r,z]=tabl(T,p.y),c=p.y>1.45?1:wd*k;return[r*c,z*c];},40,46,(t,p)=>blendY(TCH,p.y),(t,p)=>(p.y-.86)/.76);}
+function sleeveGeo(s,fa,puf){const a=V(...SKW[s+'Arm']),e=V(...SKW[s+'ForeArm']),h=V(...SKW[s+'Hand']),st=a.clone().lerp(V(0,a.y,0),.42),k=(puf?1.14:1)*fa;
+  const T=[[0,.092],[.14,.088],[.5,.078],[.9,.07],[1,.074]],te=st.distanceTo(e)/(st.distanceTo(e)+e.distanceTo(h));
+  return skinTube([st,e,h.clone().addScaledVector(h.clone().sub(e).normalize(),-.02)],t=>{const r=tabl(T,t)[0]*k;return[r,r];},18,28,t=>t<.16?[['Spine',1-t/.16],[s+'Arm',t/.16]]:Math.abs(t-te)<.08?[[s+'Arm',1-(t-te+.08)/.16],[s+'ForeArm',(t-te+.08)/.16]]:t<te?[[s+'Arm',1]]:[[s+'ForeArm',1]]);}
+function legGeo(s,fl){const hp=V(...SKW[s+'UpLeg']).add(V(0,.08,0)),kn=V(...SKW[s+'Leg']),an=V(...SKW[s+'Foot']).add(V(0,-.02,0)),te=hp.distanceTo(kn)/(hp.distanceTo(kn)+kn.distanceTo(an));
+  const T=[[0,.118],[.3,.112],[.55,.104],[.85,.108],[1,.116]];
+  return skinTube([hp,kn,an],t=>{const r=tabl(T,t)[0]*fl;return[r,r*1.02];},22,34,t=>t<.14?[['Hips',1-t/.14],[s+'UpLeg',t/.14]]:Math.abs(t-te)<.07?[[s+'UpLeg',1-(t-te+.07)/.14],[s+'Leg',(t-te+.07)/.14]]:t<te?[[s+'UpLeg',1]]:[[s+'Leg',1]]);}
+function seatGeo(fl){return skinTube([V(0,.83,0),V(0,1.04,0)],(t)=>{const r=Math.sin(Math.max(.18,t)*Math.PI)*.2*fl+.0;return[Math.max(.06,r),Math.max(.05,r*.78)];},26,12,()=>[['Hips',1]]);}
+function zipGeo(wd,len,puf){const hem=1.46-.62*len,k=puf?1.1:1;const T=[[hem,.16],[.95,.168],[1.08,.172],[1.22,.18],[1.32,.182],[1.39,.178],[1.44,.16],[1.475,.12],[1.5,.108],[1.56,.114],[1.63,.125]];
+  const pts=[];for(let y=hem+.01;y<=1.625;y+=.04){const c=y>1.45?1:wd*k;pts.push(V(0,y,-tabl(T,y)[0]*c-.004));}return skinTube(pts,()=>[.006,.004],6,pts.length*2,(t,p)=>blendY(TCH,p.y));}
+function buildSkin(R){const root=new THREE.Group(),B={};for(const n of BN){const b=new THREE.Bone();b.name=n;const w=V(...SKW[n]),p=SKP[n];if(p){b.position.copy(w).sub(V(...SKW[p]));B[p].add(b);}else{b.position.copy(w);root.add(b);}B[n]=b;}
+  root.userData.keep=true;root.updateMatrixWorld(true);const skel=new THREE.Skeleton(BN.map(n=>B[n])),mt=R.mt,S={jacket:[],pants:[],gloves:[],boots:[],pockets:[]};
+  const sm2=(geo,mat,list)=>{const m=new THREE.SkinnedMesh(geo,mat);m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;root.add(m);m.bind(skel);list.push(m);return m;};
+  S.torso=sm2(jacketGeo(1,1,false),mt.torso,S.jacket);S.zip=sm2(zipGeo(1,1,false),M('#17191d'),S.jacket);S.slL=sm2(sleeveGeo('Left',1,false),mt.armL,S.jacket);S.slR=sm2(sleeveGeo('Right',1,false),mt.armR,S.jacket);
+  S.legL=sm2(legGeo('Left',1),mt.thL,S.pants);S.legR=sm2(legGeo('Right',1),mt.thR,S.pants);S.seat=sm2(seatGeo(1),mt.seat,S.pants);
+  for(const[s,i]of[['Left',0],['Right',1]]){const A=R.arms[i],gp=new THREE.Group();gp.add(new THREE.Mesh(A.g.geometry,mt.gl),new THREE.Mesh(A.th.geometry,mt.gl));gp.children[0].scale.set(.95,1.2,1.05);gp.children[1].position.set((i?-1:1)*.045,.01,-.02);gp.children[1].scale.set(1,1.3,1);
+    gp.traverse(o=>o.castShadow=true);const dir=V(...SKW[s+'Hand']).sub(V(...SKW[s+'ForeArm'])).normalize();gp.position.copy(dir.multiplyScalar(.055));gp.quaternion.setFromUnitVectors(V(0,1,0),dir.clone().negate());B[s+'Hand'].add(gp);S.gloves.push(gp);
+    const bt=R.legs[i].bt.clone(true);bt.position.set(0,.0,-.02);bt.rotation.set(0,0,0);bt.scale.set(.92,.92,.92);bt.traverse(o=>o.castShadow=true);B[s+'Foot'].add(bt);S.boots.push(bt);
+    for(const[y,h]of[[-.2,.2],[-.08,.04]]){const p=new THREE.Mesh(new THREE.BoxGeometry(.05,h,.17),mt.fold);p.position.set((i?1:-1)*.108,y,-.01);p.castShadow=true;B[s+'UpLeg'].add(p);S.pockets.push(p);}}
+  R.head.removeFromParent();R.head.position.set(0,.075,0);R.head.rotation.set(0,0,0);B.Head.add(R.head);R.headRig=true;
+  R.SK=S;R.skP={};attachModel(R,{scene:root,noFlip:true});}
+function skinRebuild(R,L,wd,len,puf,fl,fa){if(!R.SK)return;const k=[wd,len,puf,fl,fa].map(v=>typeof v==='number'?v.toFixed(3):v).join('|');if(R.skP.k===k)return;R.skP.k=k;const S=R.SK,swap=(m,g)=>{m.geometry.dispose();m.geometry=g;};
+  swap(S.torso,jacketGeo(wd,len,puf));swap(S.zip,zipGeo(wd,len,puf));swap(S.slL,sleeveGeo('Left',fa,puf));swap(S.slR,sleeveGeo('Right',fa,puf));const f2=fl*.9;swap(S.legL,legGeo('Left',f2));swap(S.legR,legGeo('Right',f2));swap(S.seat,seatGeo(Math.max(.95,f2)));
+  for(const p of S.pockets)p.position.x=Math.sign(p.position.x)*(.108*f2+.012);}
+for(const id in RIDERS)buildSkin(RIDERS[id]);
 
 let RID=store.get('ps4_rider','leo');if(!RIDERS[RID])RID='leo';let rider=RIDERS[RID];
 const looseSkis=[0,1].map(()=>{const m=new THREE.Mesh(skiGeo,M('#222'));m.castShadow=true;m.visible=false;scene.add(m);return m;});
@@ -7503,18 +7548,17 @@ const TH={q:[],cache:{},on:{}};let TRD=null,TS=null,TC=null,TR=null;
 function thInit(){if(TRD)return true;try{TRD=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});}catch(e){return false;}
   TRD.setPixelRatio(1);TRD.setSize(256,256,false);TRD.outputColorSpace=THREE.SRGBColorSpace;TRD.toneMapping=THREE.ACESFilmicToneMapping;TRD.toneMappingExposure=1.05;
   TS=new THREE.Scene();TS.add(new THREE.HemisphereLight(0xffffff,0x6d7a94,2.3));const k=new THREE.DirectionalLight(0xffffff,2.6);k.position.set(-2,4,-5);TS.add(k);const r2=new THREE.DirectionalLight(0xa9c8ff,1.4);r2.position.set(4,2,4);TS.add(r2);
-  if(ENVG)TS.environment=scene.environment;TC=new THREE.PerspectiveCamera(28,1,.01,50);TR=makeRider('leo');TS.add(TR.root);TR.root.position.set(0,0,0);TR.root.rotation.set(0,0,0);mkPoles(TR);return true;}
+  if(ENVG)TS.environment=scene.environment;TC=new THREE.PerspectiveCamera(28,1,.01,50);TR=makeRider('leo');TS.add(TR.root);TR.root.position.set(0,0,0);TR.root.rotation.set(0,0,0);mkPoles(TR);buildSkin(TR);return true;}
 const under=(o,a)=>{for(let p=o;p;p=p.parent)if(p===a)return true;return false;};
 function thSel(kind){const R=TR,m=R.mt;return{
-  jacket:o=>under(o,R.torso)&&!under(o,R.head)&&o.material!==m.gl,
-  pants:o=>under(o,R.body)&&!under(o,R.torso)&&!R.skis.some(s=>under(o,s))&&o.material!==m.bt&&o.material!==m.bind,
-  gloves:o=>o.material===m.gl,boots:o=>o.material===m.bt&&!R.skis.some(s=>under(o,s)),helmet:o=>under(o,R.hel),beanie:o=>under(o,R.bean),hood:o=>o===R.hoodUp,gog:o=>under(o,R.gog),
+  jacket:o=>R.SK.jacket.includes(o),pants:o=>R.SK.pants.includes(o)||R.SK.pockets.includes(o),
+  gloves:o=>R.SK.gloves.some(gp=>under(o,gp)),boots:o=>R.SK.boots.some(b=>under(o,b)),helmet:o=>under(o,R.hel),beanie:o=>under(o,R.bean),hood:o=>o===R.hoodUp,gog:o=>under(o,R.gog),
   ski:o=>under(o,R.skis[0]),board:o=>under(o,R.board),bind:o=>o.material===m.bind,poles:o=>under(o,R.poles[0])}[kind]||(()=>false);}
 function THI(kind,over,big){const Lo={...LOOK[RID],...over};const key=kind+'|'+JSON.stringify(Lo);if(!TH.cache[key]&&!TH.on[key]){TH.on[key]=1;TH.q.push({kind,Lo,key});}
   return`<img class="th${big?' big':''}" data-th="${key.replace(/"/g,'&quot;')}" src="${TH.cache[key]||'data:image/gif;base64,R0lGODlhAQABAAAAACw='}" alt="">`;}
 function thRender(j){if(!thInit())return;const R=TR;applyLook(R,j.Lo);R.root.visible=true;pose(R,{c:0,mode:'stand'},0);R.root.updateMatrixWorld(true);
   const sel=thSel(j.kind),saved=[],box=new THREE.Box3();R.root.traverse(o=>{if(!o.isMesh)return;saved.push([o,o.visible]);let vis=o.visible;for(let p=o.parent;p&&vis;p=p.parent)if(!p.visible)vis=false;o.visible=vis&&sel(o);});
-  for(const[o]of saved)if(o.visible)box.expandByObject(o);if(box.isEmpty()){for(const[o,v]of saved)o.visible=v;TH.cache[j.key]='data:image/gif;base64,R0lGODlhAQABAAAAACw=';return;}
+  for(const[o]of saved)if(o.visible){if(o.isSkinnedMesh){o.geometry.computeBoundingBox();const bb=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);box.union(bb);}else box.expandByObject(o);}if(box.isEmpty()){for(const[o,v]of saved)o.visible=v;TH.cache[j.key]='data:image/gif;base64,R0lGODlhAQABAAAAACw=';return;}
   const c=box.getCenter(V()),sz=box.getSize(V()),rad2=sz.length()/2,flat=j.kind==='ski'||j.kind==='board';
   const dir=flat?V(.05,1,.12).normalize():(j.kind==='pants'||j.kind==='boots'?V(-.3,.12,-1):V(-.38,.18,-1)).normalize();TC.up.set(flat?.8:0,flat?0:1,flat?-.6:0).normalize();
   TC.position.copy(c).addScaledVector(dir,rad2/Math.sin(rad(TC.fov/2))*.92);TC.lookAt(c);TRD.render(TS,TC);
@@ -7555,7 +7599,7 @@ function renderLocker(){const L=LOOK[RID],combi=L.suit==='combi',snow=L.gear==='
       ${card('jk',combi?'COMBI':'VESTE',THI('jacket',{}),jk?jk.n:'Perso')}${card('gl','GANTS',THI('gloves',{}),'Moufles')}${combi?'':card('pt','PANTALON',THI('pants',{}),pt?pt.n:'Perso')}</div>
      <h2 class="lkh">Matos</h2><div class="seg"><button class="${!snow?'on':''}" data-k="gear" data-v="ski" data-s="1">Skis</button><button class="${snow?'on':''}" data-k="gear" data-v="snow" data-s="1">Snowboard</button></div>
      <div class="cards c4">${card('bo','CHAUSSURES',THI('boots',{}),snow?'Boots':'Park boot')}${card('sk',snow?'PLANCHE':'SKIS',THI(snow?'board':'ski',{}),sk.b)}${card('bi','FIXATIONS',THI('bind',{gear:'ski'}),'Park')}${snow?'':card('po','BÂTONS',po.none?ICON('none'):THI('poles',{gear:'ski'}),po.n)}</div>
-     ${RIDERS[RID].model?`<h4>RIDER 3D SCANNÉ</h4><div class="seg"><button class="${L.style!=='real'?'on':''}" data-k="style" data-v="custom" data-s="1">Personnalisable</button><button class="${L.style==='real'?'on':''}" data-k="style" data-v="real" data-s="1">Modèle réaliste</button></div>`:''}`;}
+     ${false?`<h4>RIDER 3D SCANNÉ</h4><div class="seg"><button class="${L.style!=='real'?'on':''}" data-k="style" data-v="custom" data-s="1">Personnalisable</button><button class="${L.style==='real'?'on':''}" data-k="style" data-v="real" data-s="1">Modèle réaliste</button></div>`:''}`;}
   $('lkBody').innerHTML=tabs+h;const B=$('lkBody');
   const done=()=>{store.set('ps8_look',LOOK);applyLook(RIDERS[RID]);renderLocker();lobbyInfo();};
   for(const b of B.querySelectorAll('[data-tab2]'))b.addEventListener('click',()=>{LKT.tab=b.dataset.tab2;LKT.open=null;renderLocker();});
