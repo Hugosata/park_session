@@ -6588,10 +6588,276 @@ function addPrimitiveAttributes( geometry, primitiveDef, parser ) {
 
 export { GLTFLoader };
 </script>
+<script type="text/plain" id="src-refl">import {
+	Color,
+	Matrix4,
+	Mesh,
+	PerspectiveCamera,
+	Plane,
+	ShaderMaterial,
+	UniformsUtils,
+	Vector3,
+	Vector4,
+	WebGLRenderTarget,
+	HalfFloatType
+} from 'three';
+
+class Reflector extends Mesh {
+
+	constructor( geometry, options = {} ) {
+
+		super( geometry );
+
+		this.isReflector = true;
+
+		this.type = 'Reflector';
+		this.camera = new PerspectiveCamera();
+
+		const scope = this;
+
+		const color = ( options.color !== undefined ) ? new Color( options.color ) : new Color( 0x7F7F7F );
+		const textureWidth = options.textureWidth || 512;
+		const textureHeight = options.textureHeight || 512;
+		const clipBias = options.clipBias || 0;
+		const shader = options.shader || Reflector.ReflectorShader;
+		const multisample = ( options.multisample !== undefined ) ? options.multisample : 4;
+
+		//
+
+		const reflectorPlane = new Plane();
+		const normal = new Vector3();
+		const reflectorWorldPosition = new Vector3();
+		const cameraWorldPosition = new Vector3();
+		const rotationMatrix = new Matrix4();
+		const lookAtPosition = new Vector3( 0, 0, - 1 );
+		const clipPlane = new Vector4();
+
+		const view = new Vector3();
+		const target = new Vector3();
+		const q = new Vector4();
+
+		const textureMatrix = new Matrix4();
+		const virtualCamera = this.camera;
+
+		const renderTarget = new WebGLRenderTarget( textureWidth, textureHeight, { samples: multisample, type: HalfFloatType } );
+
+		const material = new ShaderMaterial( {
+			name: ( shader.name !== undefined ) ? shader.name : 'unspecified',
+			uniforms: UniformsUtils.clone( shader.uniforms ),
+			fragmentShader: shader.fragmentShader,
+			vertexShader: shader.vertexShader
+		} );
+
+		material.uniforms[ 'tDiffuse' ].value = renderTarget.texture;
+		material.uniforms[ 'color' ].value = color;
+		material.uniforms[ 'textureMatrix' ].value = textureMatrix;
+
+		this.material = material;
+
+		this.onBeforeRender = function ( renderer, scene, camera ) {
+
+			reflectorWorldPosition.setFromMatrixPosition( scope.matrixWorld );
+			cameraWorldPosition.setFromMatrixPosition( camera.matrixWorld );
+
+			rotationMatrix.extractRotation( scope.matrixWorld );
+
+			normal.set( 0, 0, 1 );
+			normal.applyMatrix4( rotationMatrix );
+
+			view.subVectors( reflectorWorldPosition, cameraWorldPosition );
+
+			// Avoid rendering when reflector is facing away
+
+			if ( view.dot( normal ) > 0 ) return;
+
+			view.reflect( normal ).negate();
+			view.add( reflectorWorldPosition );
+
+			rotationMatrix.extractRotation( camera.matrixWorld );
+
+			lookAtPosition.set( 0, 0, - 1 );
+			lookAtPosition.applyMatrix4( rotationMatrix );
+			lookAtPosition.add( cameraWorldPosition );
+
+			target.subVectors( reflectorWorldPosition, lookAtPosition );
+			target.reflect( normal ).negate();
+			target.add( reflectorWorldPosition );
+
+			virtualCamera.position.copy( view );
+			virtualCamera.up.set( 0, 1, 0 );
+			virtualCamera.up.applyMatrix4( rotationMatrix );
+			virtualCamera.up.reflect( normal );
+			virtualCamera.lookAt( target );
+
+			virtualCamera.far = camera.far; // Used in WebGLBackground
+
+			virtualCamera.updateMatrixWorld();
+			virtualCamera.projectionMatrix.copy( camera.projectionMatrix );
+
+			// Update the texture matrix
+			textureMatrix.set(
+				0.5, 0.0, 0.0, 0.5,
+				0.0, 0.5, 0.0, 0.5,
+				0.0, 0.0, 0.5, 0.5,
+				0.0, 0.0, 0.0, 1.0
+			);
+			textureMatrix.multiply( virtualCamera.projectionMatrix );
+			textureMatrix.multiply( virtualCamera.matrixWorldInverse );
+			textureMatrix.multiply( scope.matrixWorld );
+
+			// Now update projection matrix with new clip plane, implementing code from: http://www.terathon.com/code/oblique.html
+			// Paper explaining this technique: http://www.terathon.com/lengyel/Lengyel-Oblique.pdf
+			reflectorPlane.setFromNormalAndCoplanarPoint( normal, reflectorWorldPosition );
+			reflectorPlane.applyMatrix4( virtualCamera.matrixWorldInverse );
+
+			clipPlane.set( reflectorPlane.normal.x, reflectorPlane.normal.y, reflectorPlane.normal.z, reflectorPlane.constant );
+
+			const projectionMatrix = virtualCamera.projectionMatrix;
+
+			q.x = ( Math.sign( clipPlane.x ) + projectionMatrix.elements[ 8 ] ) / projectionMatrix.elements[ 0 ];
+			q.y = ( Math.sign( clipPlane.y ) + projectionMatrix.elements[ 9 ] ) / projectionMatrix.elements[ 5 ];
+			q.z = - 1.0;
+			q.w = ( 1.0 + projectionMatrix.elements[ 10 ] ) / projectionMatrix.elements[ 14 ];
+
+			// Calculate the scaled plane vector
+			clipPlane.multiplyScalar( 2.0 / clipPlane.dot( q ) );
+
+			// Replacing the third row of the projection matrix
+			projectionMatrix.elements[ 2 ] = clipPlane.x;
+			projectionMatrix.elements[ 6 ] = clipPlane.y;
+			projectionMatrix.elements[ 10 ] = clipPlane.z + 1.0 - clipBias;
+			projectionMatrix.elements[ 14 ] = clipPlane.w;
+
+			// Render
+			scope.visible = false;
+
+			const currentRenderTarget = renderer.getRenderTarget();
+
+			const currentXrEnabled = renderer.xr.enabled;
+			const currentShadowAutoUpdate = renderer.shadowMap.autoUpdate;
+
+			renderer.xr.enabled = false; // Avoid camera modification
+			renderer.shadowMap.autoUpdate = false; // Avoid re-computing shadows
+
+			renderer.setRenderTarget( renderTarget );
+
+			renderer.state.buffers.depth.setMask( true ); // make sure the depth buffer is writable so it can be properly cleared, see #18897
+
+			if ( renderer.autoClear === false ) renderer.clear();
+			renderer.render( scene, virtualCamera );
+
+			renderer.xr.enabled = currentXrEnabled;
+			renderer.shadowMap.autoUpdate = currentShadowAutoUpdate;
+
+			renderer.setRenderTarget( currentRenderTarget );
+
+			// Restore viewport
+
+			const viewport = camera.viewport;
+
+			if ( viewport !== undefined ) {
+
+				renderer.state.viewport( viewport );
+
+			}
+
+			scope.visible = true;
+
+		};
+
+		this.getRenderTarget = function () {
+
+			return renderTarget;
+
+		};
+
+		this.dispose = function () {
+
+			renderTarget.dispose();
+			scope.material.dispose();
+
+		};
+
+	}
+
+}
+
+Reflector.ReflectorShader = {
+
+	name: 'ReflectorShader',
+
+	uniforms: {
+
+		'color': {
+			value: null
+		},
+
+		'tDiffuse': {
+			value: null
+		},
+
+		'textureMatrix': {
+			value: null
+		}
+
+	},
+
+	vertexShader: /* glsl */`
+		uniform mat4 textureMatrix;
+		varying vec4 vUv;
+
+		#include <common>
+		#include <logdepthbuf_pars_vertex>
+
+		void main() {
+
+			vUv = textureMatrix * vec4( position, 1.0 );
+
+			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+
+			#include <logdepthbuf_vertex>
+
+		}`,
+
+	fragmentShader: /* glsl */`
+		uniform vec3 color;
+		uniform sampler2D tDiffuse;
+		varying vec4 vUv;
+
+		#include <logdepthbuf_pars_fragment>
+
+		float blendOverlay( float base, float blend ) {
+
+			return( base < 0.5 ? ( 2.0 * base * blend ) : ( 1.0 - 2.0 * ( 1.0 - base ) * ( 1.0 - blend ) ) );
+
+		}
+
+		vec3 blendOverlay( vec3 base, vec3 blend ) {
+
+			return vec3( blendOverlay( base.r, blend.r ), blendOverlay( base.g, blend.g ), blendOverlay( base.b, blend.b ) );
+
+		}
+
+		void main() {
+
+			#include <logdepthbuf_fragment>
+
+			vec4 base = texture2DProj( tDiffuse, vUv );
+			gl_FragColor = vec4( blendOverlay( base.rgb, color ), 1.0 );
+
+			#include <tonemapping_fragment>
+			#include <colorspace_fragment>
+
+		}`
+};
+
+export { Reflector };
+</script>
 <script type="text/plain" id="src-main">
 import * as THREE from 'three';
 import {Sky} from 'three/addons/objects/Sky.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Reflector} from 'three/addons/objects/Reflector.js';
 const CSM=null,EffectComposer=null,RenderPass=null,UnrealBloomPass=null,OutputPass=null;
 const $=id=>document.getElementById(id);
 const rad=d=>d*Math.PI/180,sm=t=>t*t*(3-2*t),clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
@@ -6902,7 +7168,7 @@ function fireTick(now){const t=now*.001;FIRE.fl.forEach((f,i)=>{const k=.8+.35*M
   if(camp.intensity>0)camp.intensity=CAMPI*(.85+.12*Math.sin(t*11)+.05*Math.sin(t*29));beaconM.emissiveIntensity=beaconM.userData.emi[g.lobAmb?1:0]*(Math.sin(t*3)>0?1:.08);}
 // balises rouges au sommet des pylônes de la remontée
 {const bc=new THREE.InstancedMesh(new THREE.SphereGeometry(.13,10,8),beaconM,CSUP.length),m4=new THREE.Matrix4();CSUP.forEach(([d,y],i)=>{m4.makeTranslation(LX,y+.9,-d);bc.setMatrixAt(i,m4);});scene.add(bc);}
-function setAmb(d){const u=SKY.material.uniforms;emiAmb(d);const S=!d&&AMB==='sun';CLOUDS.visible=S;SKY2.visible=S;SKY.visible=!S;camera.far=S?5600:2600;camera.updateProjectionMatrix();if(CSMI){CSMI.updateFrustums();for(const l of CSMI.lights)l.shadow.needsUpdate=true;}
+function setAmb(d){const u=SKY.material.uniforms;emiAmb(d);iceAmb(d);const S=!d&&AMB==='sun';CLOUDS.visible=S;SKY2.visible=S;SKY.visible=!S;camera.far=S?5600:2600;camera.updateProjectionMatrix();if(CSMI){CSMI.updateFrustums();for(const l of CSMI.lights)l.shadow.needsUpdate=true;}
   if(S){sunDir.setFromSphericalCoords(1,rad(90-33),rad(152));u.turbidity.value=2.3;u.rayleigh.value=1.05;u.mieCoefficient.value=.0035;u.mieDirectionalG.value=.8;u.sunPosition.value.copy(sunDir);scene.fog.color.set(0xc6d6ea);scene.fog.density=.00034;
     HEMI.color.set(0xb2c9f0);HEMI.groundColor.set(0xe6ecf5);HEMI.intensity=IBL.on?.35:.78;sun.color.set(0xfff3df);sun.intensity=3.6;renderer.toneMappingExposure=.8;camp.intensity=0;}
   else if(d){u.turbidity.value=3.5;u.rayleigh.value=3.4;u.mieCoefficient.value=.006;u.mieDirectionalG.value=.92;u.sunPosition.value.setFromSphericalCoords(1,rad(90-.8),rad(232));scene.fog.color.set(0x4a5272);scene.fog.density=.0052;
@@ -6932,10 +7198,26 @@ if(EffectComposer){try{COMP=new EffectComposer(renderer,new THREE.WebGLRenderTar
 // ---- éclairage par image (IBL) : le décor réel autour du rider, photographié en cube, éclaire et se reflète sur tout ----
 const IBL={on:typeof MSET==='undefined'||MSET.q==='haut',t:-1e9,rt:null};
 if(IBL.on){const sz=typeof MSET==='undefined'?256:96;IBL.crt=new THREE.WebGLCubeRenderTarget(sz,{type:THREE.HalfFloatType,generateMipmaps:false});IBL.cc=new THREE.CubeCamera(1,6000,IBL.crt);IBL.pm=new THREE.PMREMGenerator(renderer);}
-function iblCapture(){if(!IBL.on)return;const hid=[];for(const id in RIDERS){const r=RIDERS[id].root;if(r.visible){r.visible=false;hid.push(r);}}
+function iblCapture(){if(!IBL.on)return;const hid=[];if(ICE&&ICE.visible){ICE.visible=false;hid.push(ICE);}for(const id in RIDERS){const r=RIDERS[id].root;if(r.visible){r.visible=false;hid.push(r);}}
   const au=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;IBL.cc.position.copy(camera.position);IBL.cc.position.y+=1.5;CLOUDS.position.copy(IBL.cc.position);SKY2.position.copy(IBL.cc.position);
   const env=scene.environment;IBL.cc.update(renderer,scene);renderer.shadowMap.autoUpdate=au;for(const r of hid)r.visible=true;
   const rt=IBL.pm.fromCubemap(IBL.crt.texture);scene.environment=rt.texture;if(IBL.rt)IBL.rt.dispose();else if(env&&env!==rt.texture)env.dispose();IBL.rt=rt;}
+// ---- réflexion planaire : étang gelé au basecamp (miroir recalculé en temps réel) ----
+const ICE=(()=>{if(!Reflector||(typeof MSET!=='undefined'&&MSET.q==='eco'))return null;const pc=typeof MSET==='undefined',cx=-13.4,cz=-5.7,rx=3.6,rz=2.0;let wy=1e9;for(let a=0;a<6.3;a+=.2)for(const k of[0,.5,1])wy=Math.min(wy,H(cx+Math.cos(a)*rx*k,cz+Math.sin(a)*rz*k));wy+=.1;
+  const shader={name:'IceShader',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null},tN:{value:ltx('snow_n'+TXS,0)},tS:{value:ltx('snow'+TXS,1)},amb:{value:1}},
+    vertexShader:'uniform mat4 textureMatrix;varying vec4 vUv;varying vec3 vW;varying vec2 vU0;\n#include <common>\n#include <logdepthbuf_pars_vertex>\nvoid main(){vUv=textureMatrix*vec4(position,1.0);vW=(modelMatrix*vec4(position,1.0)).xyz;vU0=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);\n#include <logdepthbuf_vertex>\n}',
+    fragmentShader:'uniform vec3 color;uniform sampler2D tDiffuse;uniform sampler2D tN;uniform sampler2D tS;uniform float amb;varying vec4 vUv;varying vec3 vW;varying vec2 vU0;\n#include <logdepthbuf_pars_fragment>\nvoid main(){\n#include <logdepthbuf_fragment>\n'+
+      'vec2 p=vW.xz*.3;vec3 n=texture2D(tN,p.yx*.5).xyz*2.0-1.0,n2=texture2D(tN,p*.09+.37).xyz*2.0-1.0;vec4 uv=vUv;uv.xy+=(n.xy*.15+n2.xy*.85)*.008*uv.w;vec3 refl=texture2DProj(tDiffuse,uv).rgb;'+
+      'vec3 V=normalize(cameraPosition-vW);float fr=.06+.94*pow(1.0-max(V.y,0.0),5.0);float cr=smoothstep(.62,.66,texture2D(tN,p*.6).r)*.25;'+
+      'float r=length((vU0-.5)*2.0);float dust=smoothstep(.62,1.0,r+(texture2D(tS,p*.4).r-.85)*2.2)+cr*.4;vec3 ice=vec3(.30,.42,.52)*amb;'+
+      'vec3 c=mix(ice,refl*color,clamp(fr+.3,0.0,1.0));c=mix(c,vec3(.93,.96,1.0)*amb*1.15,clamp(dust,0.0,1.0)*.9);gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'};
+  const pr=Math.min(2,devicePixelRatio||1),W=Math.round(innerWidth*pr*(pc?.6:.35)),Hh=Math.round(innerHeight*pr*(pc?.6:.35));
+  const m=new Reflector(new THREE.CircleGeometry(1,64),{shader,textureWidth:W,textureHeight:Hh,clipBias:.003,color:0xc8d8e6,multisample:pc?4:0});
+  m.rotation.x=-Math.PI/2;m.scale.set(rx,rz,1);m.position.set(cx,wy,cz);scene.add(m);
+  // bourrelet de neige autour de l'étang
+  const lip=new THREE.Mesh(new THREE.TorusGeometry(1,.09,8,64),M('#eef2f7',{roughness:.9}));lip.rotation.x=-Math.PI/2;lip.scale.set(rx,rz,.7);lip.position.set(cx,wy+.01,cz);lip.receiveShadow=true;scene.add(lip);const bank=new THREE.Mesh(new THREE.CylinderGeometry(1.03,1.12,.5,64,1,true),lip.material);bank.scale.set(rx,1,rz);bank.position.set(cx,wy-.24,cz);bank.receiveShadow=true;scene.add(bank);
+  return m;})();
+function iceAmb(d){if(ICE)ICE.material.uniforms.amb.value=d?.28:(AMB==='sun'?1:.6);}
 const CLOUDS=(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,48,24),new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,side:THREE.BackSide,uniforms:{sd:{value:sunDir}},
   vertexShader:'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.0);gl_Position=p.xyww;}',
   fragmentShader:'varying vec3 vD;uniform vec3 sd;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float nn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1.0,0.0)),f.x),mix(h(i+vec2(0.0,1.0)),h(i+1.0),f.x),f.y);}float fbm(vec2 p){float s=0.0,a=.5;for(int i=0;i<6;i++){s+=a*nn(p);p*=2.03;a*=.5;}return s;}'+
@@ -7792,8 +8074,8 @@ saveShop();renderKeys();buildPark('park');setRider(RID);lobbyInfo();renderChal()
 const src=id=>document.getElementById(id).textContent;
 const url=t=>URL.createObjectURL(new Blob([t],{type:'text/javascript'}));
 try{const threeURL=url(src('src-three'));const skyURL=url(src('src-sky').replace(/from\s*['"]three['"]/g,`from '${threeURL}'`));
-  const bguURL=url(src('src-bgu').replace(/from\s*['"]three['"]/g,`from '${threeURL}'`));const gltfURL=url(src('src-gltf').replace(/from\s*['"]three['"]/g,`from '${threeURL}'`).replace("'../utils/BufferGeometryUtils.js'",`'${bguURL}'`));
-  await import(url(src('src-main').replace("from 'three'",`from '${threeURL}'`).replace("from 'three/addons/objects/Sky.js'",`from '${skyURL}'`).replace("from 'three/addons/loaders/GLTFLoader.js'",`from '${gltfURL}'`)));}
+  const bguURL=url(src('src-bgu').replace(/from\s*['"]three['"]/g,`from '${threeURL}'`));const reflURL=url(src('src-refl').replace(/from\s*['"]three['"]/g,`from '${threeURL}'`));const gltfURL=url(src('src-gltf').replace(/from\s*['"]three['"]/g,`from '${threeURL}'`).replace("'../utils/BufferGeometryUtils.js'",`'${bguURL}'`));
+  await import(url(src('src-main').replace("from 'three'",`from '${threeURL}'`).replace("from 'three/addons/objects/Sky.js'",`from '${skyURL}'`).replace("from 'three/addons/loaders/GLTFLoader.js'",`from '${gltfURL}'`).replace("from 'three/addons/objects/Reflector.js'",`from '${reflURL}'`)));}
 catch(e){const el=document.getElementById('err');el.textContent='Le jeu n\'a pas pu démarrer : '+e.message;el.style.display='flex';document.getElementById('load').style.display='none';}
 </script>
 </body>
