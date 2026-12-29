@@ -6886,12 +6886,12 @@ for(const d of[LT,LB]){const w=new THREE.Mesh(new THREE.TorusGeometry(1.1,.09,8,
 const camp=new THREE.PointLight(0xffb066,0,22,1.6);camp.position.set(-19.5,bH(0)+2.6,-.6);scene.add(camp);
 function setAmb(d){const u=SKY.material.uniforms;const S=!d&&AMB==='sun';CLOUDS.visible=S;SKY2.visible=S;SKY.visible=!S;camera.far=S?5600:2600;camera.updateProjectionMatrix();if(CSMI){CSMI.updateFrustums();for(const l of CSMI.lights)l.shadow.needsUpdate=true;}
   if(S){sunDir.setFromSphericalCoords(1,rad(90-33),rad(152));u.turbidity.value=2.3;u.rayleigh.value=1.05;u.mieCoefficient.value=.0035;u.mieDirectionalG.value=.8;u.sunPosition.value.copy(sunDir);scene.fog.color.set(0xc6d6ea);scene.fog.density=.00034;
-    HEMI.color.set(0xb2c9f0);HEMI.groundColor.set(0xe6ecf5);HEMI.intensity=.78;sun.color.set(0xfff3df);sun.intensity=3.6;renderer.toneMappingExposure=.8;camp.intensity=0;}
+    HEMI.color.set(0xb2c9f0);HEMI.groundColor.set(0xe6ecf5);HEMI.intensity=IBL.on?.35:.78;sun.color.set(0xfff3df);sun.intensity=3.6;renderer.toneMappingExposure=.8;camp.intensity=0;}
   else if(d){u.turbidity.value=3.5;u.rayleigh.value=3.4;u.mieCoefficient.value=.006;u.mieDirectionalG.value=.92;u.sunPosition.value.setFromSphericalCoords(1,rad(90-.8),rad(232));scene.fog.color.set(0x4a5272);scene.fog.density=.0052;
     HEMI.color.set(0x7f8fc8);HEMI.groundColor.set(0x262c46);HEMI.intensity=.75;sun.color.set(0xffa983);sun.intensity=.45;renderer.toneMappingExposure=.74;camp.intensity=9;}
   else{sunDir.setFromSphericalCoords(1,rad(90-36),rad(140));u.turbidity.value=12;u.rayleigh.value=.9;u.mieCoefficient.value=.012;u.mieDirectionalG.value=.82;u.sunPosition.value.copy(sunDir);scene.fog.color.set(0xd4dbe5);scene.fog.density=.0031;
     HEMI.color.set(0xe4eaf4);HEMI.groundColor.set(0xbcc5d3);HEMI.intensity=1.75;sun.color.set(0xfff3e6);sun.intensity=2.5;renderer.toneMappingExposure=.86;camp.intensity=0;}
-  try{const old=scene.environment;scene.environment=ENVG.fromScene(ENVS).texture;if(old)old.dispose();}catch(e){}}
+  if(IBL.on)IBL.t=-1e9;else try{const old=scene.environment;scene.environment=ENVG.fromScene(ENVS).texture;if(old)old.dispose();}catch(e){}}
 const discMat=M('#e0503a');
 const SKY2=(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,48,24),new THREE.ShaderMaterial({depthWrite:false,fog:false,side:THREE.BackSide,uniforms:{sd:{value:sunDir}},
   vertexShader:'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.0);gl_Position=p.xyww;}',
@@ -6907,6 +6907,13 @@ function csmMat(m){if(!m||m.userData.csm||!(m.isMeshStandardMaterial||m.isMeshLa
 function csmTick(){if(!CSMI)return;scene.traverse(o=>{const m=o.material;if(m){if(Array.isArray(m))m.forEach(csmMat);else csmMat(m);}});
   CSMI.lightDirection.copy(sunDir).negate();for(const l of CSMI.lights){l.color.copy(sun.color);l.intensity=sun.intensity;}CSMI.update();
   CSMF++;CSMI.lights[2].shadow.needsUpdate=CSMF%3===0;CSMI.lights[3].shadow.needsUpdate=CSMF%12===0;}
+// ---- éclairage par image (IBL) : le décor réel autour du rider, photographié en cube, éclaire et se reflète sur tout ----
+const IBL={on:typeof MSET==='undefined'||MSET.q==='haut',t:-1e9,rt:null};
+if(IBL.on){const sz=typeof MSET==='undefined'?256:96;IBL.crt=new THREE.WebGLCubeRenderTarget(sz,{type:THREE.HalfFloatType,generateMipmaps:false});IBL.cc=new THREE.CubeCamera(1,6000,IBL.crt);IBL.pm=new THREE.PMREMGenerator(renderer);}
+function iblCapture(){if(!IBL.on)return;const hid=[];for(const id in RIDERS){const r=RIDERS[id].root;if(r.visible){r.visible=false;hid.push(r);}}
+  const au=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;IBL.cc.position.copy(camera.position);IBL.cc.position.y+=1.5;CLOUDS.position.copy(IBL.cc.position);SKY2.position.copy(IBL.cc.position);
+  const env=scene.environment;IBL.cc.update(renderer,scene);renderer.shadowMap.autoUpdate=au;for(const r of hid)r.visible=true;
+  const rt=IBL.pm.fromCubemap(IBL.crt.texture);scene.environment=rt.texture;if(IBL.rt)IBL.rt.dispose();else if(env&&env!==rt.texture)env.dispose();IBL.rt=rt;}
 const CLOUDS=(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,48,24),new THREE.ShaderMaterial({transparent:true,depthWrite:false,fog:false,side:THREE.BackSide,uniforms:{sd:{value:sunDir}},
   vertexShader:'varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.0);gl_Position=p.xyww;}',
   fragmentShader:'varying vec3 vD;uniform vec3 sd;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float nn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1.0,0.0)),f.x),mix(h(i+vec2(0.0,1.0)),h(i+1.0),f.x),f.y);}float fbm(vec2 p){float s=0.0,a=.5;for(int i=0;i<6;i++){s+=a*nn(p);p*=2.03;a*=.5;}return s;}'+
@@ -7627,7 +7634,7 @@ function hud(dt){
 
 // ================= loop & menus =================
 let last=performance.now(),acc=0;
-function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;adaptRes(now,dt);if(now-NEAR.t>200){NEAR.t=now;nearTrees();}padPoll(dt);{const lob=g.mode!=='play'&&g.mode!=='pause';if(lob!==g.lobAmb){g.lobAmb=lob;setAmb(lob);}}
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;adaptRes(now,dt);if(now-NEAR.t>200){NEAR.t=now;nearTrees();}if(IBL.on&&now-IBL.t>(typeof MSET==='undefined'?3000:6000)){IBL.t=now;try{iblCapture();}catch(e){IBL.on=false;}}padPoll(dt);{const lob=g.mode!=='play'&&g.mode!=='pause';if(lob!==g.lobAmb){g.lobAmb=lob;setAmb(lob);}}
   if(g.mode==='play'){if(take('pause'))pause(true);else{g.chill=!!(g.air&&K.chill);const sc=g.chill?.5:1;acc+=dt*sc;let n=0;while(acc>=DT&&n<12){update(DT);acc-=DT;n++;}if(n>=12)acc=0;}}
   else if(g.mode==='pause'){if(take('pause')){const open=document.querySelector('.sheet.on');if(open)open.classList.remove('on');else pause(false);}}
   else{g.time+=dt;lobbyScene(dt);if(g.mode==='lobby'&&take('enter'))openParks();else if(g.mode==='parks'&&take('enter'))play();else if(take('pause'))closeSheets();}
